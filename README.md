@@ -10,6 +10,12 @@
 The importer accepts `.mp3` and `.wav` song files (case-insensitive). Restarting
 after an update replays the latest 29 days, including previously skipped WAV
 entries; existing playback events are skipped.
+Files under `That 80s Show`, including its `SAFETY` folder, use the
+`Artist - Title` filename format and retain their actual folder category.
+Regular categories accept `Title - Artist - Year` or `Title - Artist`.
+An absent or empty year section (including a trailing ` - `) is treated as an
+unknown year; title and artist are still required. A missing year does not
+clear a year already stored for an existing track.
 
 Logs default to UTF-8. If Zara writes Windows-1252 logs, set
 `ZARA_LOG_ENCODING=cp1252` in the importer environment and restart it. Use the

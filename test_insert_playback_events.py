@@ -212,6 +212,61 @@ class PlaybackImportTests(unittest.TestCase):
             ("Title", "Artist", 1985, "Title - Artist - 1985.mp3", "Night only", "02:00:00"),
         ])
 
+    def test_log_replay_imports_regular_songs_without_years(self):
+        date = datetime.now().strftime("%Y-%m-%d")
+        root = r"C:\Users\KVWJ\Desktop\ye olde new gold\playback\clockwheel rotation\K christmas-holiday"
+        filenames = [
+            "I Yust Go Nuts At Christmas - Yorgi Yorgenson.mp3",
+            "Yingle Bells - Yorgi Yorgesson.Mp3",
+            "Santa Claus Is Back In Town - Elvis Presley - .mp3",
+            "I Saw Mommy Kissing Santa Claus - Ronettes - .mp3",
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / f"{date}.log"
+            path.write_text("".join(
+                f"03:23:{index:02d}\tstart\t{root}\\{filename}\n"
+                for index, filename in enumerate(filenames)
+            ))
+            handler = LogHandler(self.connection)
+            handler.process_log_file(str(path), read_existing=True)
+            handler.process_log_file(str(path), read_existing=True)
+        self.assertEqual(self.database.execute("""
+            SELECT t.track_name, a.artist_name, t.yearid, t.filename, pc.category
+            FROM playback p JOIN tracks t ON p.trackid = t.id
+            JOIN artists a ON t.artistid = a.id
+            JOIN playback_category pc ON pc.playback_id = p.id ORDER BY p.timestamp
+        """).fetchall(), [
+            ("I Yust Go Nuts At Christmas", "Yorgi Yorgenson", None, filenames[0], "K christmas-holiday"),
+            ("Yingle Bells", "Yorgi Yorgesson", None, filenames[1], "K christmas-holiday"),
+            ("Santa Claus Is Back In Town", "Elvis Presley", None, filenames[2], "K christmas-holiday"),
+            ("I Saw Mommy Kissing Santa Claus", "Ronettes", None, filenames[3], "K christmas-holiday"),
+        ])
+
+    def test_log_replay_imports_eighties_safety_and_preserves_playback_category(self):
+        date = datetime.now().strftime("%Y-%m-%d")
+        root = r"C:\Users\KVWJ\Desktop\pls\That 80s Show\SAFETY"
+        lines = [
+            "22:21:49\tstart\t" + root + r"\Bananarama - Shy Boy.mp3",
+            "23:14:05\tstart\t" + root + r"\Berlin - Now It's My Turn.mp3",
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / f"{date}.log"
+            path.write_text("\n".join(lines) + "\n")
+            handler = LogHandler(self.connection)
+            with self.assertLogs(level="INFO") as logs:
+                handler.process_log_file(str(path), read_existing=True)
+                handler.process_log_file(str(path), read_existing=True)
+        self.assertEqual(sum("Inserted playback.id=" in message for message in logs.output), 2)
+        self.assertEqual(self.database.execute("""
+            SELECT a.artist_name, t.track_name, t.filename, c.category, pc.category, p.timestamp
+            FROM playback p JOIN tracks t ON p.trackid = t.id
+            JOIN artists a ON t.artistid = a.id JOIN categories c ON t.categoryid = c.id
+            JOIN playback_category pc ON pc.playback_id = p.id ORDER BY p.timestamp
+        """).fetchall(), [
+            ("Bananarama", "Shy Boy", "Bananarama - Shy Boy.mp3", "SAFETY", "SAFETY", "22:21:49"),
+            ("Berlin", "Now It's My Turn", "Berlin - Now It's My Turn.mp3", "SAFETY", "SAFETY", "23:14:05"),
+        ])
+
 
 class PlaybackParsingTests(unittest.TestCase):
     def test_regular_eighties_and_sunday_paths(self):
@@ -236,6 +291,35 @@ class PlaybackParsingTests(unittest.TestCase):
             with self.subTest(relative=relative):
                 self.assertEqual(parse_song("01:02:03\t" + root + relative), expected)
         self.assertIsNone(parse_song("01:02:03\t" + root + r"\A\Title - Artist - 1985.txt"))
+
+    def test_eighties_show_parent_controls_safety_filename_format(self):
+        root = r"C:\Users\KVWJ\Desktop\pls"
+        for relative, expected in (
+            (r"\That 80s Show\SAFETY\Artist - Title.mp3",
+             ("Title", "Artist", None, "SAFETY", "Artist - Title.mp3", "01:02:03")),
+            (r"\that 80s show\Safety\Artist - Title.WAV",
+             ("Title", "Artist", None, "Safety", "Artist - Title.WAV", "01:02:03")),
+            (r"\SAFETY\Title - Artist - 1985.mp3",
+             ("Title", "Artist", 1985, "SAFETY", "Title - Artist - 1985.mp3", "01:02:03")),
+        ):
+            with self.subTest(relative=relative):
+                self.assertEqual(parse_song("01:02:03\tstart\t" + root + relative), expected)
+
+    def test_regular_filename_year_is_optional_but_title_and_artist_are_required(self):
+        root = r"C:\Users\KVWJ\Desktop\pls\Night only"
+        for filename, year in (
+            ("Title - Artist.mp3", None),
+            ("Title - Artist.WAV", None),
+            ("Title - Artist - .mp3", None),
+            ("Title - Artist - 1985.mp3", 1985),
+        ):
+            with self.subTest(filename=filename):
+                self.assertEqual(parse_song(f"01:02:03\tstart\t{root}\\{filename}"), (
+                    "Title", "Artist", year, "Night only", filename, "01:02:03",
+                ))
+        for filename in ("Title.mp3", " - Artist.mp3", "Title - .mp3", "Title -  - .mp3"):
+            with self.subTest(filename=filename), self.assertRaises(ValueError):
+                parse_song(f"01:02:03\tstart\t{root}\\{filename}")
 
     def test_non_padded_timestamps_cannot_break_chronological_ordering(self):
         root = r"C:\ye olde new gold\playback\clockwheel rotation"

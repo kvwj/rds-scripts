@@ -83,7 +83,9 @@ def parse_song(line):
     stem = PureWindowsPath(filename).stem
     if "sunday" in category.casefold():
         title, artist, year, category = stem.split(" - ")[0].strip(), None, None, "Sunday"
-    elif "80s" in category.casefold():
+    elif "80s" in category.casefold() or any(
+        part.casefold() == "that 80s show" for part in parts[:-1]
+    ):
         details = stem.split(" - ", 1)
         if len(details) != 2:
             raise ValueError(f"Invalid 80s song filename: {filename}")
@@ -91,8 +93,10 @@ def parse_song(line):
         year = None
     else:
         details = stem.rsplit(" - ", 2)
-        if len(details) != 3:
+        if len(details) not in (2, 3):
             raise ValueError(f"Invalid song filename: {filename}")
+        if len(details) == 2:
+            details.append("")
         title, artist, year_text = (value.strip() for value in details)
         year = int(year_text[:4]) if year_text[:4].isascii() and year_text[:4].isdigit() else None
     if not title or artist == "" or not category:
