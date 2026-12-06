@@ -299,11 +299,26 @@ class PlaybackParsingTests(unittest.TestCase):
              ("Title", "Artist", None, "SAFETY", "Artist - Title.mp3", "01:02:03")),
             (r"\that 80s show\Safety\Artist - Title.WAV",
              ("Title", "Artist", None, "Safety", "Artist - Title.WAV", "01:02:03")),
-            (r"\SAFETY\Title - Artist - 1985.mp3",
-             ("Title", "Artist", 1985, "SAFETY", "Title - Artist - 1985.mp3", "01:02:03")),
         ):
             with self.subTest(relative=relative):
                 self.assertEqual(parse_song("01:02:03\tstart\t" + root + relative), expected)
+
+    def test_pls_only_accepts_music_folders(self):
+        root = r"C:\Users\KVWJ\Desktop\pls"
+        for relative in (
+            r"\PAMS\KVWJ - PAMS Escape to the happy sound~1.wav",
+            r"\PAMS\KVWJ - PAMS Escape to the happy sound~1.mp3",
+            r"\SAFETY\Title - Artist - 1985.mp3",
+            r"\Other\80s Rock\Artist - Title.wav",
+            r"\Day only backups\Title - Artist.mp3",
+        ):
+            with self.subTest(relative=relative):
+                self.assertIsNone(parse_song("00:25:55\tstart\t" + root + relative))
+        for folder in ("Day Only", "day only", "Night Only", "NIGHT ONLY"):
+            with self.subTest(folder=folder):
+                self.assertEqual(parse_song(f"00:25:55\tstart\t{root}\\{folder}\\Title - Artist.wav")[:4],
+                                 ("Title", "Artist", None, folder))
+        self.assertIsNone(parse_song("00:25:55\tstart\t" + root + r"-backup\Day Only\Title - Artist.mp3"))
 
     def test_regular_filename_year_is_optional_but_title_and_artist_are_required(self):
         root = r"C:\Users\KVWJ\Desktop\pls\Night only"

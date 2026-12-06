@@ -22,6 +22,7 @@ LOG_ROOTS = (
     r"C:\Users\KVWJ\Desktop\ye olde new gold\playback\clockwheel rotation",
     r"C:\ye olde new gold\playback\clockwheel rotation",
 )
+PLS_CATEGORIES = {"that 80s show", "day only", "night only"}
 
 
 class SongParseError(ValueError):
@@ -67,7 +68,7 @@ def report_database_error(error):
 
 def parse_song(line):
     for root in LOG_ROOTS:
-        position = line.casefold().find(root.casefold())
+        position = line.casefold().find(root.casefold() + "\\")
         if position >= 0:
             relative = line[position + len(root):].strip()
             break
@@ -75,6 +76,9 @@ def parse_song(line):
         return None
     parts = PureWindowsPath(relative).parts
     if "special liners" in relative.casefold() or len(parts) < 3:
+        return None
+    if root == LOG_ROOTS[0] and parts[1].strip().casefold() not in PLS_CATEGORIES:
+        logging.debug("Skipped non-song pls folder: %s", parts[1])
         return None
     filename = parts[-1]
     if PureWindowsPath(filename).suffix.casefold() not in (".mp3", ".wav"):

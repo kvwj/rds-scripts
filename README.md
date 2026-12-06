@@ -10,6 +10,10 @@
 The importer accepts `.mp3` and `.wav` song files (case-insensitive). Restarting
 after an update replays the latest 29 days, including previously skipped WAV
 entries; existing playback events are skipped.
+Under `C:\Users\KVWJ\Desktop\pls`, only the `That 80s Show`, `Day Only`,
+and `Night Only` folder trees are accepted (case-insensitive). Other `pls`
+folders, including `PAMS` and a top-level `SAFETY`, are skipped for both MP3
+and WAV files. This restriction does not change clockwheel-rotation categories.
 Files under `That 80s Show`, including its `SAFETY` folder, use the
 `Artist - Title` filename format and retain their actual folder category.
 Regular categories accept `Title - Artist - Year` or `Title - Artist`.
